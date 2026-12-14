@@ -1,0 +1,151 @@
+{
+  "parent": [
+    {
+      "title": "How Harsha works",
+      "questions": [
+        [
+          "plan",
+          "Tell me about one recent task Harsha finished after someone gave him a plan.",
+          "What was the task? What did someone explain or write down? Could he continue on his own after that?"
+        ],
+        [
+          "unclear",
+          "What happened the last time instructions were unclear or the plan changed?",
+          "How did you know he was stuck? What helped him restart?"
+        ],
+        [
+          "supports",
+          "Which supports make the biggest practical difference at school or at home?",
+          "For example, a demonstration, written steps, repeat explanation, a reminder to start, or a scheduled check-in. Which could he ask for himself?"
+        ],
+        [
+          "choice",
+          "What have you seen Harsha choose or organize on his own?",
+          "You can describe the process you observe with photos, games, or another activity. Leave out anything he prefers to keep private."
+        ],
+        [
+          "reading",
+          "How does Harsha handle a new set of written instructions or a long passage?",
+          "Describe an example where you could tell what he understood. Were time, vocabulary, implied meaning, or explaining the answer factors?"
+        ]
+      ]
+    },
+    {
+      "title": "Preparing for the first semester",
+      "questions": [
+        [
+          "dorm",
+          "What would tell you the first month in a dorm is going well?",
+          "Think of waking up, meals, laundry, roommate communication, finding help, and the kind of check-in you and Harsha would welcome."
+        ],
+        [
+          "comfort",
+          "How far from home feels workable for a residential college?",
+          "What would help the family feel comfortable with that distance? A travel time or simple preference is enough."
+        ],
+        [
+          "next",
+          "Which college-planning topic would you like explained next?",
+          "Examples include degrees and majors, building an application list, scholarships, aid forms, dorms, or disability support."
+        ],
+        [
+          "records",
+          "Are there changes the school records would miss?",
+          "Examples include current accommodations, what he used on the October ACT, or changes in his courses or responsibilities."
+        ],
+        [
+          "aid",
+          "What should we confirm when we estimate aid?",
+          "Examples include Missouri tuition residency, federal-aid eligibility, or whether funds are already reserved for college. An approximate amount, a net price estimate, or “unknown” is enough."
+        ]
+      ]
+    }
+  ],
+  "student": [
+    {
+      "title": "Things I choose to do",
+      "questions": [
+        [
+          "free",
+          "What do you choose to do when you have free time?",
+          "A short list is fine. You can include photos, games, running, building things, or anything else."
+        ],
+        [
+          "process",
+          "Pick one thing you like. What do you do first, next, and last?",
+          "You can describe how you pick, sort, fix, play, practice, or save things. Keep any details you want private."
+        ],
+        [
+          "repeat",
+          "Which part would you choose to spend more time on?",
+          "What would you be excited to change, improve, or learn?"
+        ],
+        [
+          "project",
+          "Think of a robotics or school task you helped finish. What was your part?",
+          "What did you choose yourself? What did someone show you or ask you to do? Which part would you do again?"
+        ]
+      ]
+    },
+    {
+      "title": "Starting, learning, and getting help",
+      "questions": [
+        [
+          "new",
+          "Someone gives you a new task. What helps you start?",
+          "Examples are seeing someone do it, reading steps, hearing the steps, or trying it first."
+        ],
+        [
+          "stuck",
+          "Think of a time you got stuck. What did you do next?",
+          "Did you try a new way, ask someone, look up an example, or wait for help?"
+        ],
+        [
+          "change",
+          "What helps you when a plan changes?",
+          "For example, when a class moves rooms or a teammate changes what they need you to do."
+        ],
+        [
+          "team",
+          "What makes it easy or hard to work with a group?",
+          "Think about assigned jobs, noise, talking, asking questions, or knowing when it is your turn."
+        ],
+        [
+          "ai",
+          "Think of a recent time you used AI. What did you ask it to help with?",
+          "What part did you do yourself? If this was schoolwork, how did you find out which parts, if any, your teacher allowed you to use AI for?"
+        ],
+        [
+          "help",
+          "If you needed help from a college teacher, how would you want to ask?",
+          "You can write what you might say, or choose email, talking in person, asking a mentor to help, or another way."
+        ]
+      ]
+    },
+    {
+      "title": "Living at college",
+      "questions": [
+        [
+          "excited",
+          "What is one thing you would look forward to about living in a dorm?",
+          "What would you like to know before trying it?"
+        ],
+        [
+          "routine",
+          "Which things would you do on your own in a dorm? Which would you like to practice?",
+          "Think about waking up, meals, laundry, finding your classes, sharing a room, or keeping track of classes and email."
+        ],
+        [
+          "contact",
+          "If you felt unsure or needed help, who would you want to contact?",
+          "A roommate, resident assistant, teacher, mentor, or family member are examples. Would you rather text, call, or talk in person?"
+        ],
+        [
+          "success",
+          "What would make you say, “My first month at college went well”?",
+          "You can describe a class, a club, a job you learned to do, a person you met, or a routine that worked."
+        ]
+      ]
+    }
+  ]
+}

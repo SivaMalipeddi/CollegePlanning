@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+data/
+tmp/
+.env
+ACT_Score_Report*.pdf
+ACT_Drill5_Reading_Passage_ProgressReport.docx
+Harsha_GradeSummary.csv
+Harsha_GradeSummary_Dashboard.xlsx
+Harsha_College_Planning_Project_Inputs.json
+Harsha_College_Planning_Intake.html
+Harsha_College_Planning_App_Plan.html
+Harsha_College_Journey_Research_and_Roadmap.html
