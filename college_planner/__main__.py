@@ -2,14 +2,16 @@
 
 import argparse
 import errno
+from getpass import GetPassWarning, getpass
 import json
 import secrets
 import sys
 from urllib.request import Request, urlopen
+import warnings
 import webbrowser
 
 from .server import LocalApp
-from .store import DATA
+from .store import DATA, InputError, add_family_account, initialize, reset_family_password
 
 
 def write_console(message, *, error=False):
@@ -39,8 +41,35 @@ def main():
     parser = argparse.ArgumentParser(description="Run College Journey on this computer.")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--open", action="store_true", help="Open the workspace in the default browser.")
-    parser.add_argument("--stop", action="store_true", help="Stop the running College Journey server.")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--stop", action="store_true", help="Stop the running College Journey server.")
+    action.add_argument("--add-family-account", choices=("parent", "student"), help="Add a local account to Harsha’s profile.")
+    action.add_argument("--reset-family-password", choices=("parent", "student"), help="Reset a password privately from this computer.")
     args = parser.parse_args()
+    if args.add_family_account or args.reset_family_password:
+        try:
+            if args.add_family_account:
+                name = input("Display name: ")
+                username = input("Username: ")
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", GetPassWarning)
+                password = getpass("New password: ")
+                if password != getpass("Confirm new password: "):
+                    raise InputError("The passwords did not match.")
+            initialize()
+            if args.reset_family_password:
+                username = reset_family_password(args.reset_family_password, password)
+                write_console(f"Password changed. Sign in as {username}.")
+            else:
+                add_family_account(username, name, password, args.add_family_account)
+                write_console("Family account added. Open College Journey and sign in.")
+        except InputError as exc:
+            write_console(str(exc), error=True)
+            return 1
+        except (GetPassWarning, EOFError):
+            write_console("Open an interactive terminal to enter a password privately.", error=True)
+            return 1
+        return 0
     port = args.port
     if not 1 <= port <= 65535:
         parser.error("choose a port between 1 and 65535")
@@ -51,7 +80,7 @@ def main():
     try:
         application = LocalApp(port)
     except OSError as exc:
-        if args.open and (exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) == 10048):
+        if args.open and (exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) in (10013, 10048)):
             try:
                 with urlopen(address + "health", timeout=2) as response:
                     if response.read() == b"college-journey":

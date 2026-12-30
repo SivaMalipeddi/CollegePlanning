@@ -15,7 +15,9 @@ from .content import QUESTIONS, ROOT
 
 DATA = ROOT / "data"
 DATABASE = DATA / "college_planning.sqlite3"
-SEED_FILE = DATA / "harsha_seed.json"
+HARSHA_DATA = DATA / "profiles" / "harsha"
+SEED_FILE = HARSHA_DATA / "seed.json"
+LEGACY_SEED_FILE = DATA / "harsha_seed.json"
 SESSION_AGE = 7 * 24 * 60 * 60
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -32,10 +34,6 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE UNIQUE INDEX IF NOT EXISTS one_account_per_role ON accounts(profile_id, role);
 CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id), expires INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS invites (
-    code TEXT PRIMARY KEY, profile_id INTEGER NOT NULL REFERENCES profiles(id), role TEXT NOT NULL,
-    expires INTEGER NOT NULL, UNIQUE(profile_id, role)
 );
 CREATE TABLE IF NOT EXISTS drafts (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id), answers TEXT NOT NULL, position INTEGER NOT NULL
@@ -54,6 +52,15 @@ CREATE TABLE IF NOT EXISTS reports (
     id INTEGER PRIMARY KEY, profile_id INTEGER NOT NULL REFERENCES profiles(id),
     profile_revision INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS major_exploration_drafts (
+    profile_id INTEGER PRIMARY KEY REFERENCES profiles(id),
+    answers TEXT NOT NULL, position INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS act_sessions (
+    id INTEGER PRIMARY KEY, profile_id INTEGER NOT NULL REFERENCES profiles(id),
+    source_key TEXT, fields TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0,
+    updated TEXT NOT NULL, UNIQUE(profile_id, source_key)
+);
 """
 
 
@@ -63,6 +70,24 @@ class InputError(ValueError):
 
 def stamp():
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def act_sessions(conn, profile_id, *, archived=False):
+    rows = conn.execute("SELECT * FROM act_sessions WHERE profile_id = ? AND archived = ? ORDER BY id",
+                        (profile_id, int(archived)))
+    return [dict(row) | {"fields": decode(row["fields"])} for row in rows]
+
+
+def act_session(conn, profile_id, session_id):
+    row = conn.execute("SELECT * FROM act_sessions WHERE profile_id = ? AND id = ?", (profile_id, session_id)).fetchone()
+    return dict(row) | {"fields": decode(row["fields"])} if row else None
+
+
+def add_act_session(conn, profile_id, fields, source_key=None):
+    saved = conn.execute("""INSERT INTO act_sessions(profile_id, source_key, fields, updated) VALUES (?, ?, ?, ?)
+                            ON CONFLICT(profile_id, source_key) DO NOTHING""",
+                         (profile_id, source_key, encode(fields), stamp()))
+    return saved.rowcount
 
 
 def encode(value):
@@ -112,57 +137,53 @@ def password_hash(password, salt=None):
     return salt + ":" + result.hex()
 
 
-def invite_code():
-    return secrets.token_urlsafe(18)
+def new_password_hash(password):
+    if not 10 <= len(password) <= 200:
+        raise InputError("Use a password of 10–200 characters.")
+    return password_hash(password)
 
 
-def seed_available(conn):
-    return SEED_FILE.is_file() and not conn.execute("SELECT 1 FROM profiles WHERE seed = 1").fetchone()
-
-
-def create_account(form):
-    username = form.get("username", "").strip().lower()
-    name = form.get("name", "").strip()
-    password = form.get("password", "")
-    invite = form.get("invite", "").strip()
-    wants_harsha = form.get("seed") == "harsha"
+def add_family_account(username, name, password, role):
+    username = username.strip().lower()
+    name = name.strip()
     if not re.fullmatch(r"[a-z0-9_.-]{3,60}", username):
         raise InputError("Use a username of 3–60 letters, numbers, dots, underscores, or hyphens.")
     if not name or len(name) > 80:
         raise InputError("Enter a display name of up to 80 characters.")
-    if not 10 <= len(password) <= 200:
-        raise InputError("Use a password of 10–200 characters.")
-    if not invite and not wants_harsha and not form.get("student_name", "").strip():
-        raise InputError("Enter the student’s name to create a profile.")
-    saved_password = password_hash(password)
+    if role not in ("parent", "student"):
+        raise InputError("Choose a parent or student account.")
+    saved_password = new_password_hash(password)
     with database(write=True) as conn:
         if conn.execute("SELECT 1 FROM accounts WHERE username = ?", (username,)).fetchone():
             raise InputError("That username is already in use on this computer.")
-        if invite:
-            invitation = conn.execute("SELECT * FROM invites WHERE code = ? AND expires > ?", (digest(invite), int(time.time()))).fetchone()
-            if invitation is None:
-                raise InputError("That invitation is invalid or expired. Ask your family to create a new one.")
-            profile_id, role = invitation["profile_id"], invitation["role"]
-            conn.execute("DELETE FROM invites WHERE code = ?", (digest(invite),))
+        profile = conn.execute("SELECT id FROM profiles WHERE seed = 1").fetchone()
+        if profile:
+            profile_id = profile["id"]
         else:
-            role = form.get("role", "parent")
-            if role not in ("parent", "student"):
-                raise InputError("Choose a parent or student account.")
-            if wants_harsha and not seed_available(conn):
-                raise InputError("The starting profile is unavailable or already set up. Use an invitation or sign in.")
-            seed = decode(SEED_FILE.read_text(encoding="utf-8")) if wants_harsha else None
-            profile = seed["profile"] if seed else {
-                "name": form["student_name"].strip()[:80], "stage": "High-school junior",
-                "housing": "Undecided", "loan_free": False,
-            }
-            profile_id = conn.execute("INSERT INTO profiles(fields, seed, updated) VALUES (?, ?, ?)", (encode(profile), int(wants_harsha), stamp())).lastrowid
-        account_id = conn.execute("INSERT INTO accounts(profile_id, username, name, role, password) VALUES (?, ?, ?, ?, ?)",
-                                  (profile_id, username, name, role, saved_password)).lastrowid
-        if wants_harsha and not invite:
+            source = SEED_FILE if SEED_FILE.is_file() else LEGACY_SEED_FILE
+            if not source.is_file():
+                raise InputError("Restore Harsha’s private data folder or starting profile before adding an account.")
+            seed = decode(source.read_text(encoding="utf-8-sig"))
+            profile_id = conn.execute("INSERT INTO profiles(fields, seed, updated) VALUES (?, 1, ?)", (encode(seed["profile"]), stamp())).lastrowid
             conn.execute("INSERT INTO submissions(profile_id, role, answers, created) VALUES (?, 'parent', ?, ?)", (profile_id, encode(seed["parent_answers"]), stamp()))
             for title, owner, notes in seed["tasks"]:
                 add_record(conn, profile_id, "junior", {"title": title, "owner": owner, "notes": notes, "status": "To explore"})
-        return create_session(conn, account_id)
+        if conn.execute("SELECT 1 FROM accounts WHERE profile_id = ? AND role = ?", (profile_id, role)).fetchone():
+            raise InputError("That family role already has an account. Sign in with the existing username.")
+        conn.execute("INSERT INTO accounts(profile_id, username, name, role, password) VALUES (?, ?, ?, ?, ?)",
+                     (profile_id, username, name, role, saved_password))
+
+
+def reset_family_password(role, password):
+    saved_password = new_password_hash(password)
+    with database(write=True) as conn:
+        account = conn.execute("""SELECT a.id, a.username FROM accounts a
+            JOIN profiles p ON p.id = a.profile_id WHERE p.seed = 1 AND a.role = ?""", (role,)).fetchone()
+        if account is None:
+            raise InputError(f"Harsha’s workspace has no {role} account to reset.")
+        conn.execute("UPDATE accounts SET password = ? WHERE id = ?", (saved_password, account["id"]))
+        conn.execute("DELETE FROM sessions WHERE account_id = ?", (account["id"],))
+        return account["username"]
 
 
 def create_session(conn, account_id):
@@ -182,6 +203,8 @@ def authenticate(username, password):
     if row is None or not hmac.compare_digest(recorded, actual):
         return None
     with database(write=True) as conn:
+        if not conn.execute("SELECT 1 FROM accounts WHERE id = ? AND password = ?", (row["id"], recorded)).fetchone():
+            return None
         return create_session(conn, row["id"])
 
 

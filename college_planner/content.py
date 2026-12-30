@@ -178,3 +178,21 @@ REPORT_FILES = {
     "design": ("Initial app development plan", "Harsha_College_Planning_App_Plan.html"),
     "intake": ("Original intake and parent guide", "Harsha_College_Planning_Intake.html"),
 }
+
+PROFILE_REPORT_FILES = {
+    "stem-shortlist-reviewed.html": ("Harsha’s revised shortlist — degrees, careers and four-year costs", "stem-shortlist-reviewed.html"),
+    "independent-stem-review.html": ("Independent AI review of the STEM shortlist", "independent-stem-review.html"),
+    "stem-assessment-2026.html": ("Original STEM assessment and 87 questionnaire answers, December 2026", "stem-assessment-2026.html"),
+    "stem-project-trials.html": ("Four project trials — student worksheet", "stem-project-trials.html"),
+    "missouri-st.html": ("Missouri S&T detailed college report", "missouri-st.html"),
+    "kansas-state.html": ("Kansas State University detailed college report", "kansas-state.html"),
+    "mizzou.html": ("University of Missouri detailed college report", "mizzou.html"),
+    "university-kansas.html": ("University of Kansas detailed college report", "university-kansas.html"),
+    "umkc.html": ("UMKC detailed college report", "umkc.html"),
+    "iowa-state.html": ("Iowa State University detailed college report", "iowa-state.html"),
+    "siu-edwardsville.html": ("SIU Edwardsville detailed college report", "siu-edwardsville.html"),
+    "nebraska-lincoln.html": ("University of Nebraska–Lincoln detailed college report", "nebraska-lincoln.html"),
+    "university-iowa.html": ("University of Iowa detailed college report", "university-iowa.html"),
+    "purdue-west-lafayette.html": ("Purdue West Lafayette detailed college report", "purdue-west-lafayette.html"),
+    "stem-pathways": ("STEM majors and Midwest college shortlist", "stem-pathways.html"),
+}

@@ -5,7 +5,7 @@ from decimal import Decimal
 from html import escape
 from urllib.parse import urlencode, urlsplit
 
-from .content import ANSWER_OPTIONS, CHECKLISTS, GUIDES, HOUSING, MODULES, PROFILE_FACTS, QUESTIONS, REPORT_FILES, SOURCES, STAGES, STAGE_FOCUS, STATUSES, search_guides
+from .content import ANSWER_OPTIONS, CHECKLISTS, GUIDES, HOUSING, MODULES, PROFILE_FACTS, QUESTIONS, SOURCES, STAGES, STAGE_FOCUS, STATUSES, search_guides
 
 
 def e(value):
@@ -80,7 +80,7 @@ def note(message, error=False):
     return f'<div class="notice{" error" if error else ""}" role="{"alert" if error else "status"}">{e(message)}</div>' if message else ""
 
 
-def shell(title, content, csrf, *, account=None, profile=None, active="", message="", error=False):
+def shell(title, content, csrf, *, account=None, profile=None, active="", message="", error=False, compact_navigation=False):
     def nav_item(path, label):
         current = ' aria-current="page"' if path == active else ""
         return f'<a href="{path}"{current}>{e(label)}</a>'
@@ -95,7 +95,8 @@ def shell(title, content, csrf, *, account=None, profile=None, active="", messag
         <div class="auth-panel">{note(message, error)}{content}</div></main></body></html>'''
 
     fields = profile["fields"]
-    primary = [("/", "Overview"), ("/profile", "Student profile"), ("/questionnaire", "Questionnaire"), ("/reports", "Guidance library")]
+    primary = [("/", "Overview"), ("/profile", "Student profile"), ("/questionnaire", "Questionnaire"),
+               ("/act", "Reading & English"), ("/reports", "Guidance library")]
     navigation = '<nav aria-label="Main navigation">' + ''.join(nav_item(*item) for item in primary) + '</nav>'
     groups = {}
     for key, module in MODULES.items():
@@ -103,36 +104,23 @@ def shell(title, content, csrf, *, account=None, profile=None, active="", messag
     for group, items in groups.items():
         navigation += f'<nav aria-label="{e(group)}"><p>{e(group)}</p>{"".join(nav_item(*item) for item in items)}</nav>'
     top = form("/logout", csrf, button("Sign out", style="quiet"), style="inline")
+    drawer = 'class="nav-drawer compact"' if compact_navigation else 'class="nav-drawer" open'
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>{e(title)} · College Journey</title><link rel="stylesheet" href="/style.css"></head>
     <body><a class="skip" href="#main">Skip to content</a><div class="app">
     <aside class="sidebar"><a class="brand" href="/"><span class="brand-mark">CJ</span><span>College Journey<small>Local workspace</small></span></a>
-    <details class="nav-drawer" open><summary>Menu</summary>{navigation}</details></aside>
+    <details {drawer}><summary>Menu</summary>{navigation}</details></aside>
     <div class="workspace"><div class="topbar"><div><strong>{e(fields.get('name'))}</strong><span>{e(fields.get('stage'))}</span></div>
     <div><span>{e(account['name'])} · {e(account['role'].title())}</span>{top}</div></div>
     <main id="main">{note(message, error)}{content}</main></div></div></body></html>'''
 
 
-def login(csrf, seed_available):
+def login(csrf):
     inputs = field("username", "Username", required=True) + field("password", "Password", kind="password", required=True)
-    return '<h2>Sign in</h2><p>Use your parent or student account.</p>' + form("/login", csrf, inputs + button("Sign in")) + '<div class="auth-links">' + link("/signup", "Create a local account") + (link("/signup?seed=harsha", "Set up Harsha’s workspace") if seed_available else "") + '</div>'
+    return '<h2>Sign in</h2><p>Use your parent or student account to open Harsha’s workspace.</p>' + form("/login", csrf, inputs + button("Sign in"))
 
 
-def signup(csrf, seeded=False, values=None):
-    values = values or {}
-    inputs = (field("name", "Your display name", values.get("name", ""), required=True)
-              + field("username", "Choose a username", values.get("username", ""), required=True)
-              + field("password", "Password (at least 10 characters)", kind="password", required=True))
-    if seeded:
-        inputs += hidden("seed", "harsha") + '<p class="muted">Harsha’s initial profile will include the verified school and ACT information and the family interview notes.</p>'
-    else:
-        inputs += field("invite", "Family invitation code (if joining)", values.get("invite", ""))
-        inputs += field("student_name", "Student name (for a new profile)", values.get("student_name", ""))
-    inputs += field("role", "Your role for a new profile", values.get("role", "parent"), options=("parent", "student"))
-    return f'<h2>{"Set up Harsha’s workspace" if seeded else "Create a local account"}</h2>' + form("/signup", csrf, inputs + button("Create account")) + '<div class="auth-links">' + link("/login", "Back to sign in") + '</div>'
-
-
-def dashboard(profile, submissions, records, *, role="parent", today=None):
+def dashboard(profile, submissions, records, *, role="parent", today=None, stem_report=None):
     today = today or date.today()
     f = profile["fields"]
     stage = f.get("stage", STAGES[1])
@@ -158,10 +146,13 @@ def dashboard(profile, submissions, records, *, role="parent", today=None):
         next_survey = link("/questionnaire", "Continue your questionnaire") if role == "student" else link("/profile", "Review the status of the student’s questionnaire")
         immediate = f'<li>{next_survey}</li>' + immediate
     priorities = ''.join(f'<a class="module-tile" href="/modules/{key}"><small>{e(module["group"])}</small><strong>{e(module["name"])}</strong><span>{e(module["intro"])}</span></a>' for key, module in MODULES.items())
+    priorities = ('<a class="module-tile" href="/act"><small>ACT preparation</small><strong>Reading &amp; English</strong>'
+                  '<span>Review scores and practice by skill, compare settings and plan the next session.</span></a>') + priorities
     tags = f'<span class="tag">{e(f.get("housing", "Undecided"))}</span>'
     if f.get("loan_free"):
         tags += '<span class="tag">Loan-free goal</span>'
-    return heading(f"{f['name']}’s college journey", "See what needs attention now and where to go next.") + f'''
+    report_link = link("/library/stem-pathways", stem_report, "button") if stem_report else ""
+    return heading(f"{f['name']}’s college journey", "See what needs attention now and where to go next.", report_link) + f'''
     <div class="metrics"><div><small>Planning stage</small><strong>{e(stage)}</strong><span>{e(f.get('entry', 'Entry year to confirm'))}</span></div>
     <div><small>Annual family ceiling</small><strong>{e(cap)}</strong>{tags}</div>
     <div><small>Profile questionnaire answers</small><strong>{parent_count + student_count}</strong><span>{parent_count} parent · {student_count} student</span></div>
@@ -171,7 +162,7 @@ def dashboard(profile, submissions, records, *, role="parent", today=None):
     <h2 class="section-title">Explore your journey</h2><div class="module-grid">{priorities}</div>'''
 
 
-def profile_view(profile, submissions, accounts, csrf, account):
+def profile_view(profile, submissions, accounts, csrf, *, major_response=""):
     f = profile["fields"]
     identity = (field("name", "Student name", f.get("name"), required=True)
                 + field("stage", "Current stage", f.get("stage"), options=STAGES)
@@ -191,22 +182,29 @@ def profile_view(profile, submissions, accounts, csrf, account):
         credit = f'<p class="small">{e(submission.get("name") or "Family interview notes")} · {e(submission.get("created", "")[:10])}</p>' if submission else ""
         responses += f'<section class="panel"><h3>{e(role.title())} perspective</h3>{credit}{("<dl>" + answer_rows + "</dl>") if answer_rows else fallback}</section>'
     names = ''.join(f'<li>{e(person["name"])} · {e(person["role"].title())}</li>' for person in accounts)
-    invite = form("/invite", csrf, button("Create family invitation", style="secondary")) if len(accounts) < 2 else '<p>Both family roles are linked.</p>'
+    exploration = ""
+    if major_response:
+        exploration = ('<section class="panel"><h2>STEM interests response</h2><p>'
+                       + link(major_response, "Download the latest response for the next planning session") + "</p></section>")
     return heading("Student profile", "The shared profile powers planning and recommendations. A submitted questionnaire keeps its author and date.", eyebrow=f"Profile version {profile['revision']}") + f'''
-    <div class="grid2">{responses}</div><section class="panel"><h2>Profile settings and evidence</h2>
+    <div class="grid2">{responses}</div>{exploration}<section class="panel"><h2>Profile settings and evidence</h2>
     {form("/profile", csrf, '<div class="field-grid">' + identity + '</div>' + details + button("Save profile"))}</section>
-    <section class="panel"><h2>Family accounts</h2><ul>{names}</ul><p class="muted">Connect the other family member with a one-time code. This gives them access to the shared profile and their own questionnaire.</p>{invite}</section>'''
+    <section class="panel"><h2>Family accounts</h2><ul>{names}</ul></section>'''
 
 
 def questions_for(role):
     return [(section["title"], *question) for section in QUESTIONS[role] for question in section["questions"]]
 
 
-def questionnaire_view(role, answers, position, csrf):
+def questionnaire_view(role, answers, position, csrf, *, major_explorer=""):
     questions = questions_for(role)
     count = len(questions)
     progress = f'<div class="progress-line"><progress value="{len(answers)}" max="{count}"></progress><span>{len(answers)} of {count} answered</span></div>'
     top = heading(f"{role.title()} questionnaire", "One question at a time. Drafts are private to your account until you update the shared profile.", eyebrow="Profile interview")
+    if major_explorer:
+        top += ('<section class="panel narrow"><h2>Explore STEM majors</h2>'
+                '<p>Read the ten-school majors report and answer the shared questionnaire.</p>'
+                + link(major_explorer, "Open STEM majors exploration", "button secondary") + "</section>")
     if position >= count:
         rows = ''.join(f'<li><div><strong>{e(prompt)}</strong><p>{e(answers.get(key) or "Skipped")}</p></div>{link("/questionnaire?step=" + str(index), "Edit", "button quiet")}</li>'
                        for index, (_, key, prompt, _) in enumerate(questions))
@@ -334,18 +332,20 @@ def record_view(key, record, csrf, errors=None):
     return heading(("Edit " if record and record.get("id") else "Add ") + module["record"].lower(), module["intro"], link(base, "Back to " + module["name"], "button secondary")) + f'<section class="panel narrow">{note(errors, True)}{external}{form(endpoint, csrf, inputs + button("Save record"))}<div class="question-footer">{archive}</div></section>'
 
 
-def reports_view(profile, stored, csrf, query=""):
+def reports_view(profile, stored, csrf, query, files, *, major_report=""):
     archive = ''.join(f'<article class="record"><div><h3>{link("/reports/" + str(row["id"]), row["title"])}</h3><p class="muted">{e(row["created"][:10])} · Profile version {row["profile_revision"]}</p></div><span class="tag">{"Current profile" if row["profile_revision"] == profile["revision"] else "Earlier profile"}</span></article>' for row in stored)
     guides = ''.join(f'<article class="panel"><h3>{e(title)}</h3><p>{e(guide)}</p>{sources(refs)}</article>' for title, guide, refs in GUIDES)
-    legacy = ''.join(f'<li>{link("/library/" + key, entry[0])}</li>' for key, entry in REPORT_FILES.items()) if profile["seed"] else ""
+    research = ''.join(f'<li>{link("/library/" + key, title)}</li>' for key, (title, _) in files.items())
+    if major_report:
+        research = "<li>" + link(major_report, "STEM majors at the ten shortlisted colleges") + "</li>" + research
     search = f'<form method="get" action="/reports" class="guide-search"><label class="field" for="guide-query"><span>Search local guides</span><input type="search" id="guide-query" name="q" maxlength="160" value="{e(query)}" placeholder="Try FAFSA, course credit, or internships" required></label>{button("Search")}</form>'
     if query:
         matches = ''.join(f'<article class="result"><h3>{e(title)}</h3><p>{e(guide)}</p>{sources(refs)}</article>' for title, guide, refs in search_guides(query))
         search += f'<h3>Results for {e(query)}</h3>{matches or "<p>No matching guides. Try a shorter term or browse the family guides below.</p>"}'
     return heading("Guidance library", "Find guides, read research reports, and save a snapshot of the current profile and priorities.", link("/export", "Export shared profile", "button secondary")) + f'''
+    {('<section class="panel"><h2>Research and planning reports</h2><ul>' + research + '</ul></section>') if research else ''}
     <section class="panel">{search}</section>
     <section class="panel"><h2>Saved guidance snapshots</h2><p>A snapshot keeps the profile and priorities as they were when you saved it.</p>{form("/reports", csrf, button("Save current guidance"))}{archive or '<p class="muted">No snapshots saved yet.</p>'}</section>
-    {('<section class="panel"><h2>Harsha’s planning records</h2><ul>' + legacy + '</ul></section>') if legacy else ''}
     <h2 class="section-title">Family guides</h2><div class="grid2">{guides}</div>'''
 
 
